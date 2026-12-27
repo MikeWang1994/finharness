@@ -21,6 +21,7 @@ models:
     api_key_env: MODEL_A_API_KEY
     version_note: ""          # 只填服务端确实返回或文档写明的版本串，拿不到就留空
     price_per_mtok: {input: 0.0, output: 0.0}
+    param_billion: null       # 参数规模（十亿），用于 fig3 散点；拿不到就留 null，不要猜
   - id: replace-me/model-b
     provider: openai_compatible
     model: "model-b"
@@ -28,6 +29,7 @@ models:
     api_key_env: MODEL_B_API_KEY
     version_note: ""
     price_per_mtok: {input: 0.0, output: 0.0}
+    param_billion: null
 fincite:
   cmd: ["fincite"]
   data_dir: "../fincite/data"

@@ -36,9 +36,38 @@ try:
     import matplotlib.pyplot as plt
 
     HAVE_MPL = True
+    _MPL_IMPORT_ERROR = None
 except Exception as exc:  # pragma: no cover - 依赖缺失属运行环境分支
     HAVE_MPL = False
     _MPL_IMPORT_ERROR = exc
+
+# 中文字形：默认字体没有 CJK 字形，标题会变成方框。按平台可选字体逐个探测，
+# 找不到就告警（图仍出，但中文可能是方框），不静默出一个看不懂的图。
+CJK_FONT_CANDIDATES = [
+    "Microsoft YaHei", "SimHei", "Noto Sans CJK SC", "Source Han Sans SC",
+    "PingFang SC", "WenQuanYi Zen Hei", "Heiti SC", "Arial Unicode MS",
+]
+
+
+def _setup_cjk_font():
+    if not HAVE_MPL:
+        return None
+    from matplotlib import font_manager, rcParams
+
+    available = {f.name for f in font_manager.fontManager.ttflist}
+    for name in CJK_FONT_CANDIDATES:
+        if name in available:
+            rcParams["font.sans-serif"] = [name] + [
+                f for f in rcParams["font.sans-serif"] if f != name
+            ]
+            rcParams["axes.unicode_minus"] = False
+            return name
+    print("[环境] 未找到中文字体（试过 " + ", ".join(CJK_FONT_CANDIDATES) + "），图中中文可能显示为方框",
+          file=sys.stderr)
+    return None
+
+
+CJK_FONT = _setup_cjk_font()
 
 REPORT_DATE = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
 
@@ -55,7 +84,8 @@ CSV_SCHEMA = {
         "group", "dim", "n", "min", "q1", "median", "q3", "max",
     ],
     "scatter_size_vs_score.csv": [
-        "model_id", "param_billion", "element_mean", "n",
+        "model_id", "model_version", "param_billion", "n",
+        "element_mean", "ref_mean", "response_chars_mean",
     ],
 }
 
@@ -331,46 +361,64 @@ def make_fig3(data_dir, out_dir):
     if not rows:
         print("[fig3] 跳过：scatter_size_vs_score.csv 无可用数据", file=sys.stderr)
         return
-    if "param_billion" in missing:
-        print("[fig3] 跳过：规模列 param_billion 缺失（当前散点为响应长度 vs 得分，见 blockers）", file=sys.stderr)
-        return
 
-    points = []
+    # 两条路径：真实参数规模（param_billion）优先；缺失时退化为响应长度，且图内必须标注口径。
+    param_points = []
+    char_points = []
     total_n = 0
     for row in rows:
-        size = to_float(row.get("param_billion"))
         score = to_float(row.get("element_mean"))
         if score is None:
             score = to_float(row.get("element"))
-        if size is None or score is None:
+        if score is None:
             continue
         n = to_float(row.get("n") or row.get("judged_n")) or 0
-        points.append({"model_id": row.get("model_id", ""), "param_billion": size,
-                       "element_mean": score, "n": int(n)})
-        total_n += int(n)
+        mid = row.get("model_id", "")
+        param = to_float(row.get("param_billion"))
+        chars = to_float(row.get("response_chars_mean"))
+        if param is not None and param > 0:
+            param_points.append({"model_id": mid, "x": param, "element_mean": score, "n": int(n)})
+            total_n += int(n)
+        elif chars is not None:
+            char_points.append({"model_id": mid, "x": chars, "element_mean": score, "n": int(n)})
+            total_n += int(n)
 
-    if not points:
-        print("[fig3] 跳过：param_billion 列全部为空，无法绘制散点", file=sys.stderr)
+    if param_points:
+        points, x_col, x_label = param_points, "param_billion", "参数规模（十亿参数）"
+        x_note = ""
+    elif char_points:
+        points, x_col, x_label = char_points, "response_chars_mean", "平均响应长度（字符）"
+        x_note = "规模字段缺失：横轴为响应长度，非参数量"
+        print("[fig3] param_billion 全空，按响应长度降级出图（图内已标注口径）", file=sys.stderr)
+    else:
+        print("[fig3] 跳过：既无 param_billion 也无 response_chars_mean 可用数值", file=sys.stderr)
         return
 
     csv_path = os.path.join(out_dir, "fig3_scatter_size_vs_score.csv")
-    write_csv(csv_path, ["model_id", "param_billion", "element_mean", "n"], points)
+    write_csv(csv_path, ["model_id", x_col, "element_mean", "n"],
+              [{"model_id": p["model_id"], x_col: p["x"], "element_mean": p["element_mean"], "n": p["n"]}
+               for p in points])
 
     if not HAVE_MPL:
         print(f"[fig3] matplotlib 不可用（{_MPL_IMPORT_ERROR}），数据已写 {csv_path}", file=sys.stderr)
         return
 
     fig, ax = plt.subplots(figsize=(8, 5))
-    ax.scatter([p["param_billion"] for p in points], [p["element_mean"] for p in points])
-    ax.set_xlabel("参数规模（十亿参数）")
+    ax.scatter([p["x"] for p in points], [p["element_mean"] for p in points])
+    for p in points:
+        ax.annotate(p["model_id"], (p["x"], p["element_mean"]),
+                    fontsize=7, xytext=(4, 3), textcoords="offset points")
+    ax.set_xlabel(x_label)
     ax.set_ylabel("要素级平均得分（0–1）")
-    ax.set_title("模型参数规模与得分散点\n" + fig_caption(total_n))
+    title = "模型参数规模与得分散点" if not x_note else "模型响应长度与得分散点（非参数规模）"
+    ax.set_title(title + "\n" + fig_caption(total_n, x_note), fontsize=11)
+    ax.margins(x=0.18, y=0.12)  # 给模型名标注留边距，避免文字被裁掉
     ax.grid(linestyle="--", alpha=0.4)
     fig.tight_layout()
     png_path = os.path.join(out_dir, "fig3_scatter_size_vs_score.png")
     fig.savefig(png_path, dpi=150)
     plt.close(fig)
-    print(f"[fig3] 已写 {png_path}")
+    print(f"[fig3] 已写 {png_path}" + ("" if not x_note else "（响应长度口径）"))
 
 
 # ---------- 产物 4：tab1_model_type_matrix ----------

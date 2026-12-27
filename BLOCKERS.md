@@ -20,17 +20,20 @@
 
 解除条件：配置一组真实的 `MODEL_*_API_KEY` 环境变量，跑 `run → score → report → make_charts.py`。
 
-## 二、出图脚本：真实数据分支未验证，规模散点缺数据源
+## 二、出图脚本
+
+2026-12-27 已装 matplotlib 3.11.2（Python 3.12.5）并用**合成夹具**跑通了三条出图分支；夹具放在 `%TEMP%`，未入库、未进任何交付物，其中的数字不是任何模型的实测结果。
 
 | 项 | 状态 |
 |---|---|
-| matplotlib | 本机未安装。`make_charts.py` 自动降级只出 CSV/MD，退出码 0。fig1/fig2/fig3 的 PNG 从未真实渲染过。`requirements.txt` 已声明 `matplotlib>=3.7` 为可选依赖。 |
-| fig1（分组箱线） | `box_by_group.csv` 是逐条记录而非五数概括，脚本在缺 `q1/median` 等列时从 `scores_long.csv` 回算。回算分支在真实非零数据下未验证。 |
-| fig2（模型×题型矩阵） | 已补 `n` 列（此前脚本告警缺列）。跨模型聚合分支在真实数据下未验证。 |
-| fig3（规模 vs 得分） | **数据源缺口，不是脚本问题。** `results.jsonl` 里没有模型参数规模（`param_billion`），当前散点用的是 `response_chars`（响应长度）。要出真正的规模散点，需在配置或模型台账里另加规模字段并 join 进 `report_data`。 |
+| matplotlib | 已装（3.11.2）。缺 matplotlib 时仍自动降级只出 CSV/MD、退出码 0——这条降级路径保持不变。 |
+| 中文字形 | 脚本启动时按候选列表探测 CJK 字体（Microsoft YaHei / SimHei / Noto Sans CJK SC 等），本机命中 Microsoft YaHei，标题中文正常；找不到字体时告警而不静默出方框图。 |
+| fig1（分组箱线） | 合成夹具下已渲染 PNG；`box_by_group.csv` 是逐条记录而非五数概括，脚本在缺 `q1/median` 时从 `scores_long.csv` 回算，该分支同批验证通过。 |
+| fig2（模型×题型矩阵） | 合成夹具下已渲染 PNG，含 `n` 列。 |
+| fig3（规模 vs 得分） | **数据源已补**：契约第 5 节新增 `scatter_size_vs_score.csv` 的 `param_billion` 与 `response_chars_mean` 两列，一模型一行；`param_billion` 取自配置的模型条目（新增字段，未知填 null）。两条分支都渲染过：有规模时画"参数规模 vs 得分"，全空时退化为"响应长度 vs 得分"并在标题与脚注标注"非参数规模"。 |
 | tab1（模型×题型表） | 已能出，空数据时只出表头。 |
 
-解除条件：装 matplotlib；首次真实跑测后复跑 `make_charts.py`，核对每张图与模板占位符一一对应。若要 fig3 用真实参数规模，需在 `report.py` 补一列 —— 改代码前先改 `docs/CONTRACT.md` 第 5 节的表定义。
+剩余待办：真实跑测后复跑 `make_charts.py`，核对每张图与模板占位符一一对应——合成夹具只能证明管线通，证明不了图上的数是真分数。
 
 ## 三、判分器：四处与契约的刻意偏差（不是 bug，别改回去）
 
@@ -82,8 +85,8 @@
 
 ## 六、需要仓库所有者拍板的四件事
 
-1. **发布账号与仓库名** —— `README.md`、`docs/` 与 `fincite/tools/export_dataset.py` 里的 `<your-handle>` 占位符待回填。**目前两个仓库都没有发布到任何地方**（PyPI / Hugging Face / awesome 清单 / MCP 目录全部未提交，需要账号）。
-2. **是否安装 matplotlib** 以出真实 PNG。当前只出 CSV/MD。
+1. **发布账号与仓库名** —— 仓库地址已定为 `github.com/MikeWang1994/finharness`。PyPI / Hugging Face / awesome 清单 / MCP 目录仍未提交，需要对应账号的 token。
+2. ~~是否安装 matplotlib 以出真实 PNG~~ —— 已装（3.11.2），三条出图分支已在合成夹具上验证；真实数据待首次跑测。
 3. **`fincite` 不可用时 `ref/version` 保持 `null` 还是允许部分判分** —— 当前保持 null（契约口径）。若改成部分判分，`summary.csv` 的 `judged_n` 语义会变，需同步改契约。
 4. **`data/` 是否搬进包内成为唯一位置** —— 当前保留仓库根 `data/` + 发布前复制（`tools/prepare_package_data.py`）。两种方案都能用，混着会出双份数据。
 

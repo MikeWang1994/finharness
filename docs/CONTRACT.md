@@ -63,6 +63,7 @@ models:
     api_key_env: VENDOR_A_API_KEY
     version_note: ""        # 只能填调用时服务端确实返回/文档确实写明的版本串
     price_per_mtok: {input: 0.0, output: 0.0}   # 未知填 0 并在报告注明「费用未计」
+    param_billion: null      # 参数规模（十亿）；未知/未公开填 null，只用于 fig3 散点，不参与判分
 fincite:
   cmd: ["fincite"]          # 或 ["python", "-m", "fincite"]
   data_dir: "../fincite/data"
@@ -171,7 +172,9 @@ run_id,model_id,model_version,group,question_type,n,element_mean,ref_mean,versio
 | `scores_long.csv` | `run_id, model_id, model_version, group, question_type, question_id, repeat, element, ref, version, refusal, decision, redline` |
 | `matrix.csv` | `model_id, model_version, group, question_type, n, element_mean, ref_mean, version_mean, refusal_mean, judged_n` |
 | `box_by_group.csv` | `group, question_id, question_type, repeat, element, ref, version, refusal, decision, redline`（逐条记录，箱线由出图脚本聚合） |
-| `scatter_size_vs_score.csv` | `model_id, group, question_id, response_chars, element, ref, decision` |
+| `scatter_size_vs_score.csv` | `model_id, model_version, param_billion, n, element_mean, ref_mean, response_chars_mean` |
+
+`scatter_size_vs_score.csv` 每个 `model_id` 一行（跨 group / question_type 聚合）。`param_billion` 来自 `config.resolved.json` 的模型条目，未知留空；`response_chars_mean` 是 `raw_response` 平均字符数，**不是**参数规模，仅在 `param_billion` 全空时供 fig3 降级使用，图中必须标注口径。
 
 注意：没有 key 时上述四张表全部为空表头，`scores_long` 里 `element/ref/...` 为空字符串。**空不等于 0**，出图脚本据此跳过而不是画一条零分线。
 

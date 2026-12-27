@@ -127,7 +127,7 @@
 - evidence_snippet：<待填:观察结论，含数字位与对应表/图号>。
 - adversarial：<待填:观察结论，含数字位与对应表/图号>。
 
-<!-- FIG:fig3_scatter_size_vs_score | 模型参数规模与得分散点 | 数据：report_data/scatter_size_vs_score.csv（model_id,param_billion,element_mean,n） -->
+<!-- FIG:fig3_scatter_size_vs_score | 模型参数规模与得分散点 | 数据：report_data/scatter_size_vs_score.csv（model_id,model_version,param_billion,n,element_mean,ref_mean,response_chars_mean） -->
 
 ---
 
@@ -215,7 +215,7 @@
 - `report_data/scores_long.csv`：长表，列 `model_id,model_version,group,question_type,question_id,dim,value`
 - `report_data/matrix.csv`：逐模型逐题型矩阵，列 `model_id,question_type,n,element_mean,ref_mean,version_mean,refusal_mean`
 - `report_data/box_by_group.csv`：分组五数概括，列 `group,dim,n,min,q1,median,q3,max`
-- `report_data/scatter_size_vs_score.csv`：规模-得分散点数据，列 `model_id,param_billion,element_mean,n`
+- `report_data/scatter_size_vs_score.csv`：规模-得分散点数据，一模型一行，列 `model_id,model_version,param_billion,n,element_mean,ref_mean,response_chars_mean`（`param_billion` 未知留空，报告里不得把响应长度说成参数规模）
 
 ### 8.4 fincite 版本与数据快照
 

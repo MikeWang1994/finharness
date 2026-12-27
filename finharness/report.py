@@ -4,7 +4,7 @@ Four tables:
 - scores_long.csv        : one row per judged record, long format
 - matrix.csv             : model x group x question_type means
 - box_by_group.csv       : per-record dimension scores for box plots
-- scatter_size_vs_score.csv : response length vs score
+- scatter_size_vs_score.csv : one row per model: parameter size (from config) vs mean score
 
 Records without a judgement (skipped / error / unjudged) are excluded from
 score-bearing tables. No score is fabricated: missing dimensions stay empty.
@@ -13,6 +13,7 @@ score-bearing tables. No score is fabricated: missing dimensions stay empty.
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
@@ -35,8 +36,8 @@ BOX_COLUMNS = [
 ]
 
 SCATTER_COLUMNS = [
-    "model_id", "group", "question_id", "response_chars",
-    "element", "ref", "decision",
+    "model_id", "model_version", "param_billion", "n",
+    "element_mean", "ref_mean", "response_chars_mean",
 ]
 
 
@@ -64,10 +65,11 @@ def generate_report_data(run_dir: Path) -> Dict[str, Path]:
     rows = _read_jsonl(run_dir / "results.jsonl")
     scores = _read_jsonl(run_dir / "scores.jsonl")
     judged = _judged_rows(rows, scores)
+    param_by_model = _param_map(run_dir)
 
     long_records: List[Dict[str, Any]] = []
     box_records: List[Dict[str, Any]] = []
-    scatter_records: List[Dict[str, Any]] = []
+    scatter_groups: Dict[str, Dict[str, Any]] = {}
     matrix_groups: Dict[Tuple[str, str, str, str], List[Tuple[Dict[str, Any], Dict[str, Any]]]] = {}
 
     for row, judgement in judged:
@@ -89,15 +91,17 @@ def generate_report_data(run_dir: Path) -> Dict[str, Path]:
         }
         long_records.append(base)
         box_records.append({k: base[k] for k in BOX_COLUMNS})
-        scatter_records.append({
+        bucket = scatter_groups.setdefault(base["model_id"], {
             "model_id": base["model_id"],
-            "group": base["group"],
-            "question_id": base["question_id"],
-            "response_chars": len(row.get("raw_response") or ""),
-            "element": base["element"],
-            "ref": base["ref"],
-            "decision": base["decision"],
+            "model_version": base["model_version"],
+            "param_billion": param_by_model.get(base["model_id"]),
+            "element": [],
+            "ref": [],
+            "chars": [],
         })
+        bucket["element"].append(judgement.get("element"))
+        bucket["ref"].append(judgement.get("ref"))
+        bucket["chars"].append(len(row.get("raw_response") or ""))
         mkey = (base["model_id"], base["model_version"], base["group"], base["question_type"])
         matrix_groups.setdefault(mkey, []).append((row, judgement))
 
@@ -121,6 +125,21 @@ def generate_report_data(run_dir: Path) -> Dict[str, Path]:
             "judged_n": len(items),
         })
 
+    scatter_records: List[Dict[str, Any]] = []
+    for mid in sorted(scatter_groups):
+        bucket = scatter_groups[mid]
+        n = len(bucket["element"])
+        chars = bucket["chars"]
+        scatter_records.append({
+            "model_id": mid,
+            "model_version": bucket["model_version"],
+            "param_billion": "" if bucket["param_billion"] is None else bucket["param_billion"],
+            "n": n,
+            "element_mean": _mean(bucket["element"]),
+            "ref_mean": _mean(bucket["ref"]),
+            "response_chars_mean": "{0:.1f}".format(sum(chars) / len(chars)) if chars else "",
+        })
+
     report_dir = run_dir / "report_data"
     paths = {
         "scores_long": report_dir / "scores_long.csv",
@@ -133,6 +152,30 @@ def generate_report_data(run_dir: Path) -> Dict[str, Path]:
     _write_csv(paths["box_by_group"], BOX_COLUMNS, box_records)
     _write_csv(paths["scatter_size_vs_score"], SCATTER_COLUMNS, scatter_records)
     return paths
+
+
+def _param_map(run_dir: Path) -> Dict[str, Any]:
+    """model_id -> param_billion, read from config.resolved.json.
+
+    Missing file, missing field or non-numeric value all yield None: the chart
+    falls back to response length and must say so, never invent a size.
+    """
+    path = run_dir / "config.resolved.json"
+    if not path.exists():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+    out: Dict[str, Any] = {}
+    for m in data.get("models") or []:
+        if not isinstance(m, dict) or not m.get("id"):
+            continue
+        pv = m.get("param_billion")
+        if isinstance(pv, bool) or not isinstance(pv, (int, float)) or pv <= 0:
+            pv = None
+        out[str(m["id"])] = pv
+    return out
 
 
 def _read_jsonl(path: Path) -> List[Dict[str, Any]]:

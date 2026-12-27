@@ -123,6 +123,10 @@ def validate_raw_config(raw: Dict[str, Any]) -> None:
                     v = price.get(side, 0)
                     if not isinstance(v, (int, float)):
                         _err(errors, "{0}.price_per_mtok.{1} must be a number".format(prefix, side))
+            if "param_billion" in m and m["param_billion"] is not None:
+                pv = m["param_billion"]
+                if isinstance(pv, bool) or not isinstance(pv, (int, float)) or pv <= 0:
+                    _err(errors, "{0}.param_billion must be a number > 0 or null".format(prefix))
 
     judge = raw.get("judge") or {}
     if judge:
@@ -173,6 +177,7 @@ def _default_model_entry(m: Dict[str, Any]) -> Dict[str, Any]:
         "api_key_env": m.get("api_key_env", ""),
         "key_present": env["api_key"] is not None,
         "version_note": m.get("version_note", "") or "",
+        "param_billion": m.get("param_billion"),
         "price_per_mtok": {
             "input": price.get("input", 0),
             "output": price.get("output", 0),

@@ -46,11 +46,13 @@
 
 ## scatter_size_vs_score.csv
 
-回答长度 vs 得分散点。
+模型参数规模 vs 得分散点。**每个 `model_id` 一行**（跨 group / question_type 聚合）。
 
 | 列 | 说明 |
 |---|---|
-| `model_id`, `group`, `question_id` | 定位键 |
-| `response_chars` | `raw_response` 字符数；skipped/error 为 0 |
-| `element`, `ref` | 要素级、引文级值或空 |
-| `decision` | 判定结论 |
+| `model_id`, `model_version` | 定位键 |
+| `param_billion` | 参数规模（十亿），取自 `config.resolved.json` 的模型条目；未知留空，**不得猜填** |
+| `n` | 参与聚合的已判分记录数 |
+| `element_mean` | 要素级均值；全为 null 时留空 |
+| `ref_mean` | 引文级均值；全为 null 时留空 |
+| `response_chars_mean` | `raw_response` 平均字符数；**不是**参数规模，仅当 `param_billion` 全空时供 fig3 降级使用，图内必须标注口径 |

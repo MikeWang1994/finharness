@@ -56,9 +56,9 @@ make_charts.py     → fig1/fig2/fig3 图片或 CSV、tab1 矩阵 CSV + Markdown
 | `scores_long.csv` | `model_id,model_version,group,question_type,question_id,dim,value` | fig2（备用长表） |
 | `matrix.csv` | `model_id,question_type,n,element_mean,ref_mean,version_mean,refusal_mean` | fig2、tab1 |
 | `box_by_group.csv` | `group,dim,n,min,q1,median,q3,max` | fig1 |
-| `scatter_size_vs_score.csv` | `model_id,param_billion,element_mean,n` | fig3 |
+| `scatter_size_vs_score.csv` | `model_id,model_version,param_billion,n,element_mean,ref_mean,response_chars_mean` | fig3 |
 
-说明：脚本同时兼容宽表（`element/ref/version/refusal` 分列）写法；fig3 依赖 `param_billion` 列，缺失时跳过并在 stderr 告警。
+说明：脚本同时兼容宽表（`element/ref/version/refusal` 分列）写法；fig3 优先用真实 `param_billion` 画规模散点，该列全空时退化为 `response_chars_mean`（响应长度）并在图内标题与脚注标注口径——不是把响应长度当参数量。
 
 ## 产物清单
 
