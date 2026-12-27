@@ -65,8 +65,8 @@
 
 | 项 | 状态 |
 |---|---|
-| `.github/workflows/ci.yml` | 未在 GitHub 实跑。本机已手工跑通全部门禁：pytest 56 passed、`sync_package_data.py --check`、`selftest-judge`、`validate`、wheel-only 冒烟、离线 smoke、黑名单扫描。 |
-| `Dockerfile` | **仍未验证**（本机未确认 docker 可用）。按 `python:3.12-slim` + `pip install .` + `ENTRYPOINT ["finharness"]` 编写，目标用法 `docker run --rm -v $PWD:/w finharness --help`。 |
+| `.github/workflows/ci.yml` | **已实跑**：2026-12-27 首次推送后，GitHub Actions 在 `24af74c` / `fdaa2dc` / `04a8271` 三次提交上全部 `success`（含 pytest 双版本、包内数据同步、判分校准门、wheel-only 冒烟、离线 smoke、黑名单）。 |
+| `Dockerfile` | 本机仍无 docker，改为在 CI 里真构建：新增 `docker` job（`docker build` → `--help` → `selftest-judge`）。真实结果以该 job 的 Actions 日志为准，本机不声称已验证。 |
 | 打包与 wheel-only 安装 | 已验证（2026-12-27，Windows / Python 3.12.5）：`python -m build --wheel` → 干净 venv 只装 wheel + fincite wheel → `selftest-judge` 10/10、`init` → `validate` 载入 40 题、`run --dry-run` 渲染 384 prompts（1 模型 × 4 组 × 32 题 × 3 次）。 |
 | Python 3.9 | 未实测。判分模块用了 3.10+ 的类型注解，故 `requires-python = ">=3.10"`，CI 矩阵为 3.10 / 3.12。不声称支持 3.9。 |
 | `examples/demo_*.txt` 之类的示例输入 | 逐条与当前 22 部数据的匹配度未复核。`examples/run.questions.yaml` 指向的正式题库已逐锚点核验。 |
@@ -90,8 +90,13 @@
 3. **`fincite` 不可用时 `ref/version` 保持 `null` 还是允许部分判分** —— 当前保持 null（契约口径）。若改成部分判分，`summary.csv` 的 `judged_n` 语义会变，需同步改契约。
 4. **`data/` 是否搬进包内成为唯一位置** —— 当前保留仓库根 `data/` + 发布前复制（`tools/prepare_package_data.py`）。两种方案都能用，混着会出双份数据。
 
-## 七、接口衔接的已知细节
+## 六之二、发布状态与推送方式（2026-12-27）
 
+- 已发布：`https://github.com/MikeWang1994/finharness`（公开仓库，topics 已设，首版 release `v0.1.0`）。
+- **推送方式不是 `git push`**：这台机器上 `github.com:443` 被重置（`git push` 直接 `Connection was reset`），而 `api.github.com` 可用。所以历史是用 GitHub REST Git Data API 逐 blob/tree/commit 推上去的。后果是**远端各提交的 sha 与本地不同**（内容、作者、提交信息一致，只是对象重算）。下次在有直连网络的机器上更新时，建议重新 `git clone` 一份作为工作副本，不要试图在本地这份上直接 `git push`。
+- 仍未发布：PyPI、Hugging Face、awesome 清单、MCP 目录、Show HN——都需要另外的账号或 token。
+
+## 七、接口衔接的已知细节
 - `score` 从配置读 `fincite.cmd` 与 `fincite.data_dir` 构造桥，从 `judge.phrasing_models` 构造双裁判。缺 key 不报错，由 `judge()` 抛 `missing_api_key` 并记缺席 —— 表述分记 null，不默认判对。
 - `fincite_bridge.py` 与 `fincite/extract.py` **刻意各写一份文号抽取逻辑、不跨仓库 import**，避免安装顺序耦合。改一处必须同时改另一处，`fincite/tests/test_extract_noise.py` 锁死了噪声前缀的 7 种形态。
 - 题库顶层形态：`docs/CONTRACT.md` 规定是裸列表，`fincite` 侧的跨仓库测试已改为列表/字典双兼容。新增消费者请按裸列表写。

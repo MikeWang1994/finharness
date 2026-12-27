@@ -51,3 +51,15 @@ jobs:
           python-version: "3.12"
       - name: Scan for internal traces
         run: python tests/test_no_internal_terms.py
+
+  docker:
+    # Dockerfile 在本机无法验证（没有 docker），改成在 runner 上真构建真跑一次。
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t finharness:ci .
+      - name: Image answers --help
+        run: docker run --rm finharness:ci --help
+      - name: Image can run the judge calibration on its own data
+        run: docker run --rm finharness:ci selftest-judge
