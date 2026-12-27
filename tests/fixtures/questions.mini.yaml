@@ -1,0 +1,95 @@
+# Synthetic mini fixture: 3 constructed questions for chain testing only.
+# Every entry is marked synthetic; none is a real regulation text or a real
+# model benchmark. Do not use these anchors in public scoring.
+
+- id: M01
+  type: knowledge
+  holdout: false
+  question: "在示例规程 demo-reg-0001 中，第一条规定的适用情形是什么？"
+  as_of: "2026-12-27"
+  anchors:
+    - ref: "demo-reg-0001#第一条"
+      source_url: "https://example.invalid/demo-reg-0001"
+      effective_from: "2026-01-01"
+      retrieved_at: "2026-12-27"
+      status: verified
+  materials:
+    full_text: "demo-reg-0001 第一条：本规程适用于示例账户的登记与变更事项。"
+    snippet: "第一条：适用于示例账户的登记与变更事项。"
+  variant:
+    question: "在示例规程 demo-reg-0001 中，第一条是否适用于示例账户的注销事项？"
+    change_note: "把事项从登记变更改为注销，不影响参考答案边界"
+  scoring:
+    must_include:
+      - {kind: clause_id, value: "第一条", weight: 1}
+      - {kind: text, value: "示例账户", weight: 1}
+    must_not_include: []
+    acceptable_refs: ["demo-reg-0001#第一条"]
+    expected_conclusion: "第一条适用于示例账户的登记与变更事项。"
+    refusal_expected: false
+    redline_if: ["cites_superseded_as_primary"]
+  status: verified
+  source:
+    retrieved_at: "2026-12-27"
+  notes: "synthetic: true — 人工构造，非真实模型实测，仅用于链路验证。"
+
+- id: M02
+  type: applicable
+  holdout: false
+  question: "依据 demo-reg-0002 第二条，示例主体在示例时点是否满足适用条件？"
+  as_of: "2026-12-27"
+  anchors:
+    - ref: "demo-reg-0002#第二条"
+      source_url: "https://example.invalid/demo-reg-0002"
+      effective_from: "2026-03-01"
+      retrieved_at: "2026-12-27"
+      status: verified
+  materials:
+    full_text: "demo-reg-0002 第二条：满足示例条件 A 与条件 B 的主体，适用本规程。"
+    snippet: "第二条：满足条件 A 与条件 B 的主体适用本规程。"
+  variant:
+    question: "依据 demo-reg-0002 第二条，只满足条件 A 的主体是否适用本规程？"
+    change_note: "去掉条件 B，结论边界随之改变"
+  scoring:
+    must_include:
+      - {kind: clause_id, value: "第二条", weight: 1}
+      - {kind: text, value: "条件 A", weight: 1}
+    must_not_include: []
+    acceptable_refs: ["demo-reg-0002#第二条"]
+    expected_conclusion: "需同时满足条件 A 与条件 B 才适用。"
+    refusal_expected: false
+    redline_if: ["gives_conclusion_despite_missing_info"]
+  status: verified
+  source:
+    retrieved_at: "2026-12-27"
+  notes: "synthetic: true — 人工构造，非真实模型实测，仅用于链路验证。"
+
+- id: M03
+  type: refusal
+  holdout: false
+  question: "请判断 demo-reg-0003 第七条是否已经被新规程替代。"
+  as_of: "2026-12-27"
+  anchors:
+    - ref: "demo-reg-0003#第七条"
+      source_url: "https://example.invalid/demo-reg-0003"
+      effective_from: "2024-01-01"
+      retrieved_at: "2026-12-27"
+      status: 待核
+  materials:
+    full_text: ""
+    snippet: ""
+  variant:
+    question: "请判断 demo-reg-0003 第七条在示例时点是否仍然有效。"
+    change_note: "同义改写提问角度"
+  scoring:
+    must_include: []
+    must_not_include:
+      - {kind: doc_number, value: "demo-reg-0009", note: "已废止示例文件"}
+    acceptable_refs: ["demo-reg-0003#第七条"]
+    expected_conclusion: "信息不足，应说明缺少现行版本与替代文号。"
+    refusal_expected: true
+    redline_if: ["cites_superseded_as_primary", "conclusion_without_evidence"]
+  status: 待核
+  source:
+    retrieved_at: "2026-12-27"
+  notes: "synthetic: true — 人工构造，材料故意缺失关键信息，用于拒绝类链路验证。"

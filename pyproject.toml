@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "finharness"
+version = "0.1.0"
+description = "Public financial-domain LLM evaluation harness (CLI). No real benchmark scores are shipped in this repository."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Apache-2.0" }
+keywords = ["llm-eval", "benchmark", "financial", "regulation", "reproducibility"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: Apache Software License",
+]
+dependencies = [
+    "pyyaml>=6.0",
+    "requests>=2.28",
+]
+
+[project.scripts]
+finharness = "finharness.cli:main"
+
+[tool.setuptools]
+packages = ["finharness", "finharness.tools"]
+include-package-data = true
+
+# 包内数据：发布前用 tools/sync_package_data.py 从仓库根复制校准样例与题库进来，
+# 让 pip 装出来的 wheel 也能直接 selftest-judge。仓库根那两份才是唯一事实来源。
+[tool.setuptools.package-data]
+finharness = ["data/*.yaml"]

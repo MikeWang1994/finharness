@@ -1,0 +1,3 @@
+# 可选依赖：出 PNG 图时需要；不装也能跑，脚本会退化为只写 CSV/Markdown 产物。
+# 安装：pip install -r requirements.txt
+matplotlib>=3.7

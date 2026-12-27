@@ -1,0 +1,28 @@
+run_name: demo-public-questions
+dataset: datasets/questions.yaml
+split: public              # public | holdout | all
+groups: [closed_book, full_text, evidence_snippet, adversarial]
+repeats: 3
+temperature: 0.0
+seed: 20261227
+as_of: "2026-12-27"        # baseline date for version-type questions
+max_tokens: 800
+timeout_sec: 120
+concurrency: 2
+models:
+  - id: vendor-a/model-x
+    provider: openai_compatible
+    model: "model-x"
+    base_url_env: VENDOR_A_BASE_URL
+    api_key_env: VENDOR_A_API_KEY
+    version_note: ""        # server-returned / documented version string only
+    price_per_mtok: {input: 0.0, output: 0.0}
+fincite:
+  cmd: ["fincite"]
+  data_dir: "../fincite/data"
+  timeout_sec: 20
+judge:
+  element_weight: 0.5
+  phrasing_weight: 0.5
+  phrasing_models: []        # empty: phrasing score recorded as null
+  max_retries: 2

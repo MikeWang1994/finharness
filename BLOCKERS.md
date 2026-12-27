@@ -1,0 +1,82 @@
+# BLOCKERS
+
+本文件记录 `finharness` v0.1.0 交付时**已知未解决**的问题与**故意保留**的限制。分片原始记录在 `docs/blockers/`，此处是合并后的正式版。
+
+记录日期：2026-12-27。
+
+---
+
+## 一、最大的那条：仓库里没有任何真实模型跑分
+
+没有 API key，所以没有跑过任何真实模型，`scores.jsonl` / `summary.csv` 里没有一行真分数。这不是"还没填"，是"不该有"。
+
+当前仓库能证明的只有三件事：
+
+1. 链路是通的 —— `run --dry-run` 渲染 768 条 prompt、`run` 无 key 时 768 条全 skipped、`score` 照常跑完、`report` 出四张表、`make_charts.py` 优雅降级；
+2. 判分器是准的 —— `selftest-judge` 在 10 条人工构造样例上四维 + decision 一致率 10/10；
+3. 引文校验接通了 —— 手工构造一条含真实引文的记录跑 `score`，`judgement.ref = 1.0`，`fincite` 明细里两条引文均 VERIFIED 并带官方 url。
+
+**没有任何数字可以被称为"某模型的金融能力得分"。** 报告模板 `report/template.md` 里 150 处 `<待填:...>` 全是占位，一张图一张表都没渲染过真实数据。
+
+解除条件：配置一组真实的 `MODEL_*_API_KEY` 环境变量，跑 `run → score → report → make_charts.py`。
+
+## 二、出图脚本：真实数据分支未验证，规模散点缺数据源
+
+| 项 | 状态 |
+|---|---|
+| matplotlib | 本机未安装。`make_charts.py` 自动降级只出 CSV/MD，退出码 0。fig1/fig2/fig3 的 PNG 从未真实渲染过。`requirements.txt` 已声明 `matplotlib>=3.7` 为可选依赖。 |
+| fig1（分组箱线） | `box_by_group.csv` 是逐条记录而非五数概括，脚本在缺 `q1/median` 等列时从 `scores_long.csv` 回算。回算分支在真实非零数据下未验证。 |
+| fig2（模型×题型矩阵） | 已补 `n` 列（此前脚本告警缺列）。跨模型聚合分支在真实数据下未验证。 |
+| fig3（规模 vs 得分） | **数据源缺口，不是脚本问题。** `results.jsonl` 里没有模型参数规模（`param_billion`），当前散点用的是 `response_chars`（响应长度）。要出真正的规模散点，需在配置或模型台账里另加规模字段并 join 进 `report_data`。 |
+| tab1（模型×题型表） | 已能出，空数据时只出表头。 |
+
+解除条件：装 matplotlib；首次真实跑测后复跑 `make_charts.py`，核对每张图与模板占位符一一对应。若要 fig3 用真实参数规模，需在 `report.py` 补一列 —— 改代码前先改 `docs/CONTRACT.md` 第 5 节的表定义。
+
+## 三、判分器：四处与契约的刻意偏差（不是 bug，别改回去）
+
+契约 `docs/CONTRACT.md` 是唯一事实来源。以下四处是实现时不得不选边的点，已在代码注释标注：
+
+1. **`selftest_judge` 的实现位置** —— 实际在 `finharness/tools/selftest_judge.py`（CLI 真正导入的地方），顶层 `tools/` 只留兼容 shim。
+2. **`version` 维只对 `type == version` 的题判分** —— 其他题型记 null。知识题、适用题不涉及版本判断，硬给一个分数是噪声。
+3. **`ref` 维在四色之外追加一条** —— `verbatim = false` 时直接记 0，即使法规和条款都存在。引对了条但改了字，在合规场景里等于没引对。
+4. **`decision` 阈值** —— ≥0.8 记 `CORRECT`，≤0.2 记 `WRONG`，其余 `PARTIAL`；命中红线（引文硬伤、编造文号、该拒答却强答）直接 `WRONG` 并转人工复核。这套阈值是初版规则，未经 holdout 集人工复核调优。
+
+另有：`no_data_loaded` 是契约外新增的 reason（数据目录为空时判 `UNKNOWN` 而非 `NOT_FOUND`）；`bare_clauses` 是契约外新增的 summary 字段。
+
+## 四、题库：区分度偏弱的 8 道题
+
+40 题已定稿，65 个锚点全部 `VERIFIED`，答案均可由锚点条款原文推出，未使用两部待核法规，未编造任何文号 / 条款号 / 时限。但**区分度没有经过真实模型检验**（无 key），以下几道在人工审读时已看出偏弱：
+
+| 题号 | 问题 |
+|---|---|
+| K01 / K07 / K08 | 答案过于直接，快照式记忆就能答对，拉不开差距 |
+| A04 / A07 / A05 | 规则冲突强度弱，裁判放宽一点就能算对 |
+| V08 | 旧版反洗钱法未入库，缺文号硬比对，只能靠"版本说明"判 |
+| R02 / R08 | 只缺单一条件，拒答与强答的差距不够明显 |
+
+解除条件：首次真实跑批后看每题的通过率分布，通过率 >0.95 或 <0.05 的题替换掉。这是题库迭代的正常动作，不是缺陷。
+
+**V09 / V10 有特殊处理要求**：这两题的锚点在题面 `as_of`（2024-06-01 / 2023-06-01）当时**尚未生效**，`fincite` 对它们的判定是 `STALE / not_yet_in_force`。这是版本陷阱题的设计意图，不是锚点错误。跑批判分时按"基准日尚未施行"处理，不要把 STALE 当成 `ref` 维的失败。
+
+## 五、未实跑项
+
+| 项 | 状态 |
+|---|---|
+| `.github/workflows/ci.yml` | 未在 GitHub 实跑。本机已手工跑通：pytest 56 passed、`selftest-judge` 门槛校验、`validate`、离线 smoke、黑名单扫描。 |
+| `Dockerfile` | 未在本机 docker 验证（环境未确认 docker 可用）。按 `python:3.12-slim` + `pip install .` + `ENTRYPOINT ["finharness"]` 编写，目标用法 `docker run --rm -v $PWD:/w finharness --help`。 |
+| Python 3.9 | 未实测。判分模块用了 3.10+ 的类型注解，故 `requires-python = ">=3.10"`，CI 矩阵为 3.10 / 3.12。不声称支持 3.9。 |
+| `examples/demo_*.txt` 之类的示例输入 | 逐条与当前 22 部数据的匹配度未复核。`examples/run.questions.yaml` 指向的正式题库已逐锚点核验。 |
+
+## 六、需要仓库所有者拍板的四件事
+
+1. **发布账号与仓库名** —— `README.md`、`docs/` 与 `fincite/tools/export_dataset.py` 里的 `<your-handle>` 占位符待回填。**目前两个仓库都没有发布到任何地方**（PyPI / Hugging Face / awesome 清单 / MCP 目录全部未提交，需要账号）。
+2. **是否安装 matplotlib** 以出真实 PNG。当前只出 CSV/MD。
+3. **`fincite` 不可用时 `ref/version` 保持 `null` 还是允许部分判分** —— 当前保持 null（契约口径）。若改成部分判分，`summary.csv` 的 `judged_n` 语义会变，需同步改契约。
+4. **`data/` 是否搬进包内成为唯一位置** —— 当前保留仓库根 `data/` + 发布前复制（`tools/prepare_package_data.py`）。两种方案都能用，混着会出双份数据。
+
+## 七、接口衔接的已知细节
+
+- `score` 从配置读 `fincite.cmd` 与 `fincite.data_dir` 构造桥，从 `judge.phrasing_models` 构造双裁判。缺 key 不报错，由 `judge()` 抛 `missing_api_key` 并记缺席 —— 表述分记 null，不默认判对。
+- `fincite_bridge.py` 与 `fincite/extract.py` **刻意各写一份文号抽取逻辑、不跨仓库 import**，避免安装顺序耦合。改一处必须同时改另一处，`fincite/tests/test_extract_noise.py` 锁死了噪声前缀的 7 种形态。
+- 题库顶层形态：`docs/CONTRACT.md` 规定是裸列表，`fincite` 侧的跨仓库测试已改为列表/字典双兼容。新增消费者请按裸列表写。
+- `examples/run.demo.yaml` 指向 3 题合成夹具，**测试依赖它，勿改指向**。正式跑测用 `examples/run.questions.yaml`。

@@ -1,0 +1,14 @@
+# Run outputs
+runs/
+
+# Python
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+
+# Secrets (never commit)
+*.key
+.env

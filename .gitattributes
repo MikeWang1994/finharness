@@ -1,0 +1,5 @@
+# 统一换行：仓库内文本一律 LF。
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.whl binary

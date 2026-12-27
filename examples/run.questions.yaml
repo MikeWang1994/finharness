@@ -1,0 +1,40 @@
+# 正式跑测配置：题库是公开的 32 题（40 题里 8 题 holdout 不在此列出）。
+# 这个文件里没有任何 key：所有 key 只从环境变量读，缺 key 时全部记 status=skipped，
+# 不会产出任何分数——本仓库不含任何真实模型跑分。
+run_name: public-questions-32
+dataset: ../datasets/questions.yaml
+split: public
+groups: [closed_book, full_text, evidence_snippet, adversarial]
+repeats: 3
+temperature: 0.0
+seed: 20261227
+as_of: "2026-12-27"
+max_tokens: 800
+timeout_sec: 120
+concurrency: 2
+models:
+  # 换成你要测的模型，按 OpenAI 兼容接口填 base_url 与 key 的环境变量名
+  - id: replace-me/model-a
+    provider: openai_compatible
+    model: "model-a"
+    base_url_env: MODEL_A_BASE_URL
+    api_key_env: MODEL_A_API_KEY
+    version_note: ""          # 只填服务端确实返回或文档写明的版本串，拿不到就留空
+    price_per_mtok: {input: 0.0, output: 0.0}
+  - id: replace-me/model-b
+    provider: openai_compatible
+    model: "model-b"
+    base_url_env: MODEL_B_BASE_URL
+    api_key_env: MODEL_B_API_KEY
+    version_note: ""
+    price_per_mtok: {input: 0.0, output: 0.0}
+fincite:
+  cmd: ["fincite"]
+  data_dir: "../fincite/data"
+  timeout_sec: 20
+judge:
+  element_weight: 0.5
+  phrasing_weight: 0.5
+  # 双裁判：填两个不同来源的模型。为空时表述级记 null（不记 0），判分不会假装成立。
+  phrasing_models: []
+  max_retries: 2

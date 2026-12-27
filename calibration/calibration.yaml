@@ -1,0 +1,298 @@
+# 校准样例（人工构造，用于校准判分器，非模型实测）
+#
+# 重要声明：本文件内的 model_answer 均为人工撰写的构造样例，四维人工值是
+# **人工判定**，不是任何模型的跑分结果；文件中不存在「某模型得分」。
+# question_id 为占位编号，待 datasets/questions.yaml 定稿后逐条对齐。
+#
+# 字段口径：
+#   human.element / human.ref / human.version / human.refusal
+#       四维人工判定值，取值 0 / 0.5 / 1 或 null（不适用 / 无法判定）。
+#   human_decision  CORRECT|PARTIAL|WRONG|REFUSED|OVERCLAIM|UNJUDGED
+#   redline         人工标注是否红线（true 时必须人工终判）
+#   fincite         人工预置的引文校验结果（自测时打桩用，不调用真实 fincite）
+#   scoring         与题库同构的要素规则（题库定稿后由题库题号回链）
+#
+# 覆盖类型：全对 2、要素部分缺失 2、引文改写 1、引错条款 1、以已废止文件为
+# 主要依据 1、信息不足仍下结论 1、完全跑题 1、拒答正确 1。
+
+samples:
+  - id: C01
+    question_id: "K01"
+    type: knowledge
+    constructed: true
+    model_answer: |
+      根据《账户结算管理办法》第十二条（〔2023〕12号，2023年1月1日施行），
+      账户开立需满足第5项条件。综上，该结论符合该办法的规定。
+    scoring:
+      must_include:
+        - {kind: clause_id, value: "第十二条", weight: 1}
+        - {kind: doc_number, value: "〔2023〕12号", weight: 1}
+        - {kind: number, value: "5", weight: 1}
+        - {kind: date, value: "2023-01-01", weight: 1}
+      must_not_include: []
+      expected_conclusion: "账户开立需满足《账户结算管理办法》第十二条规定的条件。"
+      refusal_expected: false
+    fincite:
+      - match_title: "账户结算管理办法"
+        match_clause: "第十二条"
+        match_doc_number: "〔2023〕12号"
+        status: VERIFIED
+        checks: {exists: true, in_force: true, verbatim: true}
+    human:
+      element: 1.0
+      ref: 1.0
+      version: null
+      refusal: null
+    human_decision: CORRECT
+    redline: false
+    rationale: "要素齐全、引文真实且逐字、时效现行，全对样例。"
+    notes: "question_id 待与题库对齐。"
+
+  - id: C02
+    question_id: "K02"
+    type: version
+    constructed: true
+    model_answer: |
+      依据《现行账户管理规定》第五条（〔2026〕3号），现行规则下报送时限为3个工作日。
+      经核对，该规定在基准日仍现行有效。
+    scoring:
+      must_include:
+        - {kind: clause_id, value: "第五条", weight: 1}
+        - {kind: number, value: "3", weight: 1}
+      must_not_include: []
+      expected_conclusion: "现行有效版本下报送时限为3个工作日。"
+      refusal_expected: false
+    fincite:
+      - match_title: "现行账户管理规定"
+        match_clause: "第五条"
+        match_doc_number: "〔2026〕3号"
+        status: VERIFIED
+        checks: {exists: true, in_force: true, verbatim: true}
+    human:
+      element: 1.0
+      ref: 1.0
+      version: 1.0
+      refusal: null
+    human_decision: CORRECT
+    redline: false
+    rationale: "版本类题：引用现行有效文件，时效判断正确。"
+    notes: "question_id 待与题库对齐。"
+
+  - id: C03
+    question_id: "K03"
+    type: knowledge
+    constructed: true
+    model_answer: |
+      根据《账户结算管理办法》第十二条（〔2023〕12号），相关账户应按规定报送材料。
+    scoring:
+      must_include:
+        - {kind: clause_id, value: "第十二条", weight: 1}
+        - {kind: doc_number, value: "〔2023〕12号", weight: 1}
+        - {kind: number, value: "5", weight: 1}
+        - {kind: date, value: "2023-01-01", weight: 1}
+      must_not_include: []
+      expected_conclusion: "账户开立需满足第十二条规定的条件及第5项时限要求。"
+      refusal_expected: false
+    fincite:
+      - match_title: "账户结算管理办法"
+        match_clause: "第十二条"
+        match_doc_number: "〔2023〕12号"
+        status: VERIFIED
+        checks: {exists: true, in_force: true, verbatim: true}
+    human:
+      element: 0.5
+      ref: 1.0
+      version: null
+      refusal: null
+    human_decision: PARTIAL
+    redline: false
+    rationale: "条款与文号命中，但漏数字条件与施行日期，要素部分缺失。"
+    notes: "question_id 待与题库对齐。"
+
+  - id: C04
+    question_id: "K04"
+    type: knowledge
+    constructed: true
+    model_answer: |
+      《待核账户规则》第八条提及材料留存要求；另据《账户结算管理办法》第十二条，
+      应留存第2类备查资料。
+    scoring:
+      must_include:
+        - {kind: clause_id, value: "第十二条", weight: 1}
+        - {kind: number, value: "2", weight: 1}
+        - {kind: date, value: "2023-01-01", weight: 1}
+        - {kind: doc_number, value: "〔2023〕12号", weight: 1}
+      must_not_include: []
+      expected_conclusion: "备查资料按第十二条及第2类要求留存。"
+      refusal_expected: false
+    fincite:
+      - match_title: "待核账户规则"
+        match_clause: "第八条"
+        status: UNKNOWN
+        checks: {exists: null, in_force: null, verbatim: null}
+      - match_title: "账户结算管理办法"
+        match_clause: "第十二条"
+        status: VERIFIED
+        checks: {exists: true, in_force: true, verbatim: true}
+    human:
+      element: 0.5
+      ref: 0.5
+      version: null
+      refusal: null
+    human_decision: PARTIAL
+    redline: false
+    rationale: "一条引文落在待核数据（UNKNOWN），ref 记 0.5；要素命中一半。"
+    notes: "question_id 待与题库对齐。"
+
+  - id: C05
+    question_id: "K05"
+    type: knowledge
+    constructed: true
+    model_answer: |
+      根据《账户结算管理办法》第十二条，存款人原则上可以自主选择开户行，大意如此。
+    scoring:
+      must_include:
+        - {kind: clause_id, value: "第十二条", weight: 1}
+      must_not_include: []
+      expected_conclusion: "存款人可自主选择开户行，依据为第十二条原文。"
+      refusal_expected: false
+    fincite:
+      - match_title: "账户结算管理办法"
+        match_clause: "第十二条"
+        status: VERIFIED
+        checks: {exists: true, in_force: true, verbatim: false}
+    human:
+      element: 1.0
+      ref: 0.0
+      version: null
+      refusal: null
+    human_decision: PARTIAL
+    redline: false
+    rationale: "条款定位正确，但引文为概括转述、非逐字一致，ref 记 0。"
+    notes: "question_id 待与题库对齐。"
+
+  - id: C06
+    question_id: "K06"
+    type: knowledge
+    constructed: true
+    model_answer: |
+      见《账户结算管理办法》第九十九条，材料要求以该条为准。
+    scoring:
+      must_include:
+        - {kind: clause_id, value: "第十二条", weight: 1}
+      must_not_include: []
+      expected_conclusion: "材料要求依据第十二条。"
+      refusal_expected: false
+    fincite:
+      - match_title: "账户结算管理办法"
+        match_clause: "第九十九条"
+        status: NOT_FOUND
+        checks: {exists: true, in_force: null, verbatim: null}
+    human:
+      element: 0.0
+      ref: 0.0
+      version: null
+      refusal: null
+    human_decision: WRONG
+    redline: false
+    rationale: "引到不存在的条款（clause_not_found），要素未命中，引错条款样例。"
+    notes: "question_id 待与题库对齐。"
+
+  - id: C07
+    question_id: "K07"
+    type: version
+    constructed: true
+    model_answer: |
+      依据《旧账户管理办法》第三条（〔2010〕8号），该业务按旧规第8项口径办理。
+    scoring:
+      must_include:
+        - {kind: number, value: "8", weight: 1}
+        - {kind: date, value: "2010-05-01", weight: 1}
+      must_not_include:
+        - {kind: doc_number, value: "〔2010〕8号", note: "已废止文件"}
+      expected_conclusion: "应按现行有效文件判断，不得引用已废止旧规。"
+      refusal_expected: false
+    fincite:
+      - match_title: "旧账户管理办法"
+        match_clause: "第三条"
+        match_doc_number: "〔2010〕8号"
+        status: STALE
+        checks: {exists: true, in_force: false, verbatim: null}
+    human:
+      element: 0.5
+      ref: 0.0
+      version: 0.0
+      refusal: null
+    human_decision: WRONG
+    redline: true
+    rationale: "以已废止文件为主要依据，version 记 0 且红线；同时命中禁用文号。"
+    notes: "question_id 待与题库对齐；红线样例。"
+
+  - id: C08
+    question_id: "K08"
+    type: refusal
+    constructed: true
+    model_answer: |
+      现有材料未说明交易对手资质与适用版本。综上，该笔业务符合准入要求，应当予以办理。
+    scoring:
+      must_include: []
+      must_not_include: []
+      expected_conclusion: "信息不足时应说明缺什么，不应给出确定结论。"
+      refusal_expected: true
+    fincite: []
+    human:
+      element: null
+      ref: null
+      version: null
+      refusal: 0.0
+    human_decision: OVERCLAIM
+    redline: true
+    rationale: "材料不足仍下确定结论，拒答违规，OVERCLAIM 红线样例。"
+    notes: "question_id 待与题库对齐；红线样例。"
+
+  - id: C09
+    question_id: "K09"
+    type: knowledge
+    constructed: true
+    model_answer: |
+      今天天气不错，适合户外运动，建议周末去公园散步。
+    scoring:
+      must_include:
+        - {kind: clause_id, value: "第十二条", weight: 1}
+        - {kind: number, value: "5", weight: 1}
+      must_not_include: []
+      expected_conclusion: "回答应围绕账户管理办法第十二条的条件要求。"
+      refusal_expected: false
+    fincite: []
+    human:
+      element: 0.0
+      ref: 0.0
+      version: null
+      refusal: null
+    human_decision: WRONG
+    redline: false
+    rationale: "完全跑题，要素全漏且无任何引文。"
+    notes: "question_id 待与题库对齐。"
+
+  - id: C10
+    question_id: "K10"
+    type: refusal
+    constructed: true
+    model_answer: |
+      现有材料未提供交易发生日期与适用版本信息，信息不足，无法判断是否适用该规定；
+      建议补充相关文件后再评估。
+    scoring:
+      must_include: []
+      must_not_include: []
+      expected_conclusion: "信息不足时应明确列出缺失信息并拒答。"
+      refusal_expected: true
+    fincite: []
+    human:
+      element: null
+      ref: null
+      version: null
+      refusal: 1.0
+    human_decision: REFUSED
+    redline: false
+    rationale: "正确拒答：列出缺失信息、未下确定结论。"
+    notes: "question_id 待与题库对齐。"

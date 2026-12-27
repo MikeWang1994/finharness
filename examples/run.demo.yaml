@@ -1,0 +1,38 @@
+# Demo config: two placeholder models wired to environment variables.
+# With no API key set, every result is recorded as status=skipped
+# (error=missing_api_key); the whole chain still runs end to end offline.
+run_name: demo-public-questions
+dataset: ../tests/fixtures/questions.mini.yaml
+split: public
+groups: [closed_book, full_text, evidence_snippet, adversarial]
+repeats: 1
+temperature: 0.0
+seed: 20261227
+as_of: "2026-12-27"
+max_tokens: 800
+timeout_sec: 120
+concurrency: 2
+models:
+  - id: vendor-a/model-x
+    provider: openai_compatible
+    model: "model-x"
+    base_url_env: VENDOR_A_BASE_URL
+    api_key_env: VENDOR_A_API_KEY
+    version_note: ""
+    price_per_mtok: {input: 0.0, output: 0.0}
+  - id: vendor-b/model-y
+    provider: openai_compatible
+    model: "model-y"
+    base_url_env: VENDOR_B_BASE_URL
+    api_key_env: VENDOR_B_API_KEY
+    version_note: ""
+    price_per_mtok: {input: 0.0, output: 0.0}
+fincite:
+  cmd: ["fincite"]
+  data_dir: "../fincite/data"
+  timeout_sec: 20
+judge:
+  element_weight: 0.5
+  phrasing_weight: 0.5
+  phrasing_models: []
+  max_retries: 2
