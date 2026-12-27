@@ -66,7 +66,7 @@
 | 项 | 状态 |
 |---|---|
 | `.github/workflows/ci.yml` | **已实跑**：2026-12-27 首次推送后，GitHub Actions 在 `24af74c` / `fdaa2dc` / `04a8271` 三次提交上全部 `success`（含 pytest 双版本、包内数据同步、判分校准门、wheel-only 冒烟、离线 smoke、黑名单）。 |
-| `Dockerfile` | 本机仍无 docker，改为在 CI 里真构建：新增 `docker` job（`docker build` → `--help` → `selftest-judge`）。真实结果以该 job 的 Actions 日志为准，本机不声称已验证。 |
+| `Dockerfile` | **已实跑**：本机无 docker，改为在 GitHub Actions 上真构建真运行（`docker build` → `--help` → `selftest-judge`），run `52120983334` 的 `docker` job 为 `success`。 |
 | 打包与 wheel-only 安装 | 已验证（2026-12-27，Windows / Python 3.12.5）：`python -m build --wheel` → 干净 venv 只装 wheel + fincite wheel → `selftest-judge` 10/10、`init` → `validate` 载入 40 题、`run --dry-run` 渲染 384 prompts（1 模型 × 4 组 × 32 题 × 3 次）。 |
 | Python 3.9 | 未实测。判分模块用了 3.10+ 的类型注解，故 `requires-python = ">=3.10"`，CI 矩阵为 3.10 / 3.12。不声称支持 3.9。 |
 | `examples/demo_*.txt` 之类的示例输入 | 逐条与当前 22 部数据的匹配度未复核。`examples/run.questions.yaml` 指向的正式题库已逐锚点核验。 |
