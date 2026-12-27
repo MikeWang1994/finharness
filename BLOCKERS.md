@@ -94,7 +94,8 @@
 
 - 已发布：`https://github.com/MikeWang1994/finharness`（公开仓库，topics 已设，首版 release `v0.1.0`）。
 - **推送方式不是 `git push`**：这台机器上 `github.com:443` 被重置（`git push` 直接 `Connection was reset`），而 `api.github.com` 可用。所以历史是用 GitHub REST Git Data API 逐 blob/tree/commit 推上去的。后果是**远端各提交的 sha 与本地不同**（内容、作者、提交信息一致，只是对象重算）。下次在有直连网络的机器上更新时，建议重新 `git clone` 一份作为工作副本，不要试图在本地这份上直接 `git push`。
-- 仍未发布：PyPI、Hugging Face、awesome 清单、MCP 目录、Show HN——都需要另外的账号或 token。
+- 仍未发布：PyPI、Hugging Face、awesome 清单、MCP 目录、Show HN——都需要另外的账号或 token。本机 `pypi.org` 可达但无凭据；`huggingface.co` 连接被重置（curl 000），即便有 token 也需换网络。
+- **walk-around**：v0.1.0 的两个 wheel 已挂到各自 release 资产上，`pip install <asset url>` 可直接装；已用干净 venv 只装两个 wheel 验证：`fincite validate --deep` 0 错误、`finharness selftest-judge` 全一致、`init` + `validate` 载入 40 题。
 
 ## 七、接口衔接的已知细节
 - `score` 从配置读 `fincite.cmd` 与 `fincite.data_dir` 构造桥，从 `judge.phrasing_models` 构造双裁判。缺 key 不报错，由 `judge()` 抛 `missing_api_key` 并记缺席 —— 表述分记 null，不默认判对。

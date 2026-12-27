@@ -9,9 +9,14 @@
 ## 安装
 
 ```bash
-git clone <repo> && cd harness
-pip install -e .            # finharness 本体
-pip install -e ../fincite   # 判分器的引文校验依赖（fincite）
+# 还没上 PyPI：先装 v0.1.0 的 wheel，再加 fincite（引文校验依赖）
+pip install https://github.com/MikeWang1994/finharness/releases/download/v0.1.0/finharness-0.1.0-py3-none-any.whl
+pip install https://github.com/MikeWang1994/fincite/releases/download/v0.1.0/fincite-0.1.0-py3-none-any.whl
+
+# 或从源码装
+git clone https://github.com/MikeWang1994/finharness && cd finharness
+pip install -e .
+pip install -e ../fincite
 ```
 
 要求 Python >= 3.10，依赖 `pyyaml`、`requests`。
