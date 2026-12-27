@@ -62,10 +62,23 @@
 
 | 项 | 状态 |
 |---|---|
-| `.github/workflows/ci.yml` | 未在 GitHub 实跑。本机已手工跑通：pytest 56 passed、`selftest-judge` 门槛校验、`validate`、离线 smoke、黑名单扫描。 |
-| `Dockerfile` | 未在本机 docker 验证（环境未确认 docker 可用）。按 `python:3.12-slim` + `pip install .` + `ENTRYPOINT ["finharness"]` 编写，目标用法 `docker run --rm -v $PWD:/w finharness --help`。 |
+| `.github/workflows/ci.yml` | 未在 GitHub 实跑。本机已手工跑通全部门禁：pytest 56 passed、`sync_package_data.py --check`、`selftest-judge`、`validate`、wheel-only 冒烟、离线 smoke、黑名单扫描。 |
+| `Dockerfile` | **仍未验证**（本机未确认 docker 可用）。按 `python:3.12-slim` + `pip install .` + `ENTRYPOINT ["finharness"]` 编写，目标用法 `docker run --rm -v $PWD:/w finharness --help`。 |
+| 打包与 wheel-only 安装 | 已验证（2026-12-27，Windows / Python 3.12.5）：`python -m build --wheel` → 干净 venv 只装 wheel + fincite wheel → `selftest-judge` 10/10、`init` → `validate` 载入 40 题、`run --dry-run` 渲染 384 prompts（1 模型 × 4 组 × 32 题 × 3 次）。 |
 | Python 3.9 | 未实测。判分模块用了 3.10+ 的类型注解，故 `requires-python = ">=3.10"`，CI 矩阵为 3.10 / 3.12。不声称支持 3.9。 |
 | `examples/demo_*.txt` 之类的示例输入 | 逐条与当前 22 部数据的匹配度未复核。`examples/run.questions.yaml` 指向的正式题库已逐锚点核验。 |
+
+### 实测记录（2026-12-27）
+
+| 命令 | 结果 |
+|---|---|
+| `pytest tests -q` | 56 passed |
+| `finharness selftest-judge` | 四维 + decision 一致率 10/10 = 100%，exit 0；混淆矩阵 CORRECT 2 / PARTIAL 3 / WRONG 3 / OVERCLAIM 1 / REFUSED 1 |
+| `finharness validate --config examples/run.questions.yaml` | `questions loaded: 40`，exit 0 |
+| `finharness run --config examples/run.questions.yaml --dry-run` | 渲染 768 prompts（2 模型 × 4 组 × 32 题 × 3 次） |
+| `finharness run`（无 key） | `ok=0 error=0 skipped=768`，打印"768 条跳过，原因 missing_api_key" |
+| `finharness score` → `report` → `make_charts.py` | 768 条、0 红线、exit 0；summary.csv 17 列、report_data 四表、图表降级为 CSV/MD |
+| `tools/_e2e_bridge_check.py`（干净 venv，仅装 wheel） | K05 手工答案：`element 1.0 / ref 1.0 / version null / refusal null / decision CORRECT`，`fincite` 明细 `VERIFIED` 并带官方 url —— 跨仓库桥真的通了 |
 
 ## 六、需要仓库所有者拍板的四件事
 
@@ -80,3 +93,5 @@
 - `fincite_bridge.py` 与 `fincite/extract.py` **刻意各写一份文号抽取逻辑、不跨仓库 import**，避免安装顺序耦合。改一处必须同时改另一处，`fincite/tests/test_extract_noise.py` 锁死了噪声前缀的 7 种形态。
 - 题库顶层形态：`docs/CONTRACT.md` 规定是裸列表，`fincite` 侧的跨仓库测试已改为列表/字典双兼容。新增消费者请按裸列表写。
 - `examples/run.demo.yaml` 指向 3 题合成夹具，**测试依赖它，勿改指向**。正式跑测用 `examples/run.questions.yaml`。
+- 包内数据：`finharness/data/calibration.yaml` 与 `questions.yaml` 是从仓库根 `calibration/`、`datasets/` 同步的副本，由 `tools/sync_package_data.py` 维护，`--check` 在 CI 里防漂移。改仓库根那两份之后**必须重跑同步脚本**，否则 wheel 里还是旧数据而本地测试全绿 —— 这类"本地对、装出来错"的偏差只有 `--check` 抓得到。
+- 配置里 `dataset: pkg://questions.yaml` 指向包内题库副本，`finharness init` 生成的骨架默认用它，pip 装完不克隆仓库也能跑。
