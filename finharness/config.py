@@ -25,6 +25,7 @@ DEFAULTS: Dict[str, Any] = {
     "max_tokens": 800,
     "timeout_sec": 120,
     "concurrency": 2,
+    "min_interval_sec": 0.0,
 }
 
 
@@ -96,6 +97,10 @@ def validate_raw_config(raw: Dict[str, Any]) -> None:
     if not _is_int(concurrency) or concurrency < 1:
         _err(errors, "concurrency must be an integer >= 1")
 
+    min_interval = raw.get("min_interval_sec", DEFAULTS["min_interval_sec"])
+    if isinstance(min_interval, bool) or not isinstance(min_interval, (int, float)) or min_interval < 0:
+        _err(errors, "min_interval_sec must be a number >= 0")
+
     models = raw.get("models")
     if not isinstance(models, list) or not models:
         _err(errors, "models must be a non-empty list")
@@ -139,6 +144,9 @@ def validate_raw_config(raw: Dict[str, Any]) -> None:
                     _err(errors, "judge.{0} must be a number".format(w))
             if "phrasing_models" in judge and not isinstance(judge["phrasing_models"], list):
                 _err(errors, "judge.phrasing_models must be a list")
+            jmin = judge.get("min_interval_sec")
+            if jmin is not None and (isinstance(jmin, bool) or not isinstance(jmin, (int, float)) or jmin < 0):
+                _err(errors, "judge.min_interval_sec must be a number >= 0")
 
     if errors:
         raise ConfigError("; ".join(errors))
@@ -205,6 +213,7 @@ def build_resolved(raw: Dict[str, Any]) -> Dict[str, Any]:
         "max_tokens": raw.get("max_tokens", DEFAULTS["max_tokens"]),
         "timeout_sec": raw.get("timeout_sec", DEFAULTS["timeout_sec"]),
         "concurrency": raw.get("concurrency", DEFAULTS["concurrency"]),
+        "min_interval_sec": raw.get("min_interval_sec", DEFAULTS["min_interval_sec"]),
         "models": [_default_model_entry(m) for m in raw.get("models", [])],
         "fincite": raw.get("fincite", {"cmd": ["fincite"], "data_dir": "../fincite/data", "timeout_sec": 20}),
         "judge": raw.get("judge", {"element_weight": 0.5, "phrasing_weight": 0.5, "phrasing_models": [], "max_retries": 2}),

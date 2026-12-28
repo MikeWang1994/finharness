@@ -136,7 +136,10 @@ def cmd_score(args: argparse.Namespace) -> int:
         except ImportError:
             build_judge_models = None  # type: ignore
         if build_judge_models is not None:
-            judge_models = build_judge_models(phrasing)
+            judge_models = build_judge_models(
+                phrasing,
+                min_interval_sec=float(((raw.get("judge") or {}).get("min_interval_sec")) or 0.0),
+            )
 
     judged = score_records(results, questions, raw, fincite=bridge, judge_models=judge_models)
     scores_path = run_dir / "scores.jsonl"

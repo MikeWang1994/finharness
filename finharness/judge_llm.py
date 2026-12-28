@@ -8,6 +8,8 @@
 from __future__ import annotations
 
 import re
+import threading
+import time
 from typing import Any, Callable, Dict, List, Optional
 
 # 裁判提示词必须包含的硬约束（契约第 3 节铁律 3 / 第 7 节）：
@@ -35,6 +37,30 @@ class JudgeError(Exception):
     """裁判调用或解析失败；上层按「裁判缺席」处理。"""
 
 
+class JudgePacer:
+    """裁判请求节流器（与 runner._Pacer 同口径）。
+
+    免费档常见「1 次 / 45 秒 / 网络」这类配额，裁判调用同样受限；不限速时
+    128 条记录会成片 402、被记成「裁判缺席」，看似判分失败。``interval<=0``
+    时完全不介入。
+    """
+
+    def __init__(self, interval: float = 0.0) -> None:
+        self.interval = max(0.0, float(interval or 0.0))
+        self._lock = threading.Lock()
+        self._next_at = 0.0
+
+    def wait(self) -> None:
+        if self.interval <= 0:
+            return
+        with self._lock:
+            now = time.monotonic()
+            if now < self._next_at:
+                time.sleep(self._next_at - now)
+                now = time.monotonic()
+            self._next_at = now + self.interval
+
+
 class JudgeClient:
     """OpenAI 兼容裁判客户端。
 
@@ -51,12 +77,14 @@ class JudgeClient:
         api_key: Optional[str] = None,
         transport: Optional[Callable[[Dict[str, Any]], Dict[str, Any]]] = None,
         timeout_sec: int = 60,
+        pacer: Optional["JudgePacer"] = None,
     ) -> None:
         self.model = model
         self.base_url = base_url
         self.api_key = api_key
         self._transport = transport
         self.timeout_sec = timeout_sec
+        self.pacer = pacer
 
     def build_prompt(self, answer: str, expected_conclusion: str) -> str:
         return _JUDGE_PROMPT.format(
@@ -70,6 +98,8 @@ class JudgeClient:
         if not self.api_key:
             # 无 key 属于环境缺失，按缺席处理，不记 0 分、不伪造裁判意见。
             raise JudgeError("missing_api_key")
+        if self.pacer is not None:
+            self.pacer.wait()
         payload: Dict[str, Any] = {
             "model": self.model,
             "messages": [
@@ -107,19 +137,23 @@ class JudgeClient:
             raise JudgeError(str(exc)[:200]) from exc
 
 
-def build_judge_models(entries: Optional[List[Any]]) -> List["JudgeClient"]:
+def build_judge_models(entries: Optional[List[Any]], min_interval_sec: float = 0.0) -> List["JudgeClient"]:
     """把配置里的 ``judge.phrasing_models`` 转成裁判客户端列表。
 
     条目可以是字符串（只给模型名）或字典 ``{model, base_url_env, api_key_env}``。
     故意在缺 base_url/api_key 时也返回客户端：真正的缺席由 ``judge()`` 抛
     ``missing_api_key`` 表达，判分器据此记 null 并标 absent，而不是让整批无法判分。
+
+    ``min_interval_sec`` 由所有裁判共享同一个 ``JudgePacer``：免费档按网络限流时，
+    多个裁判也要排进同一条队，否则并发仍然会撞配额。
     """
     import os
 
+    pacer = JudgePacer(min_interval_sec) if min_interval_sec else None
     out: List["JudgeClient"] = []
     for entry in entries or []:
         if isinstance(entry, str):
-            out.append(JudgeClient(model=entry))
+            out.append(JudgeClient(model=entry, pacer=pacer))
             continue
         if not isinstance(entry, dict):
             continue
@@ -132,6 +166,7 @@ def build_judge_models(entries: Optional[List[Any]]) -> List["JudgeClient"]:
                 base_url=base_url or None,
                 api_key=api_key or None,
                 timeout_sec=int(entry.get("timeout_sec", 60)),
+                pacer=pacer,
             )
         )
     return out

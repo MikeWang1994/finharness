@@ -1,0 +1,5 @@
+group,dim,n,min,q1,median,q3,max
+adversarial,element,20,0.0,0.0,0.41664999999999996,0.541675,1.0
+closed_book,element,32,0.0,0.458325,0.5,0.6667,1.0
+evidence_snippet,element,32,0.3333,0.5,0.5,0.6667,1.0
+full_text,element,32,0.5,0.875,1.0,1.0,1.0

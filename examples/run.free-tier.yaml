@@ -1,0 +1,54 @@
+# 零成本档跑测配置（实测可用，2026-12-27 验证）
+#
+# 用途：不花一分钱、不注册任何账号，跑通整条链路并产出真实数字。
+# 端点：Pollinations 的匿名 OpenAI 兼容网关（https://text.pollinations.ai）。
+#   - 匿名档只开放一个模型别名 openai-fast，实际服务端返回的模型串会被
+#     逐条写进 results.jsonl 的 model_version 字段，报告里按实际返回值标注。
+#   - 不需要真实 API key，但 harness 的 ChatClient 在 api_key 为空时会把请求
+#     记为 skipped，所以这里给一个占位串（不是密钥，也不保密）。
+#   - 匿名档限流明显，repeats 先设 1；要 3 次重复就等配额恢复后 `--resume` 接力。
+#
+# 用法：
+#   $env:POLLINATIONS_BASE_URL='https://text.pollinations.ai'
+#   $env:POLLINATIONS_V1_BASE_URL='https://text.pollinations.ai/v1'
+#   $env:POLLINATIONS_API_KEY='pollinations-anonymous'
+#   finharness run --config examples/run.free-tier.yaml
+run_name: free-tier-public-32
+dataset: ../datasets/questions.yaml
+split: public
+groups: [closed_book, full_text, evidence_snippet, adversarial]
+repeats: 1
+temperature: 0.0
+seed: 20261227
+as_of: "2026-12-27"
+max_tokens: 800
+timeout_sec: 120
+concurrency: 1
+min_interval_sec: 50       # 实测：匿名档 1 次/45 秒，留 5 秒余量
+models:
+  - id: pollinations/openai-fast
+    provider: openai_compatible
+    model: "openai-fast"
+    base_url_env: POLLINATIONS_BASE_URL
+    api_key_env: POLLINATIONS_API_KEY
+    version_note: ""          # 以服务端返回值为准，不手填
+    price_per_mtok: {input: 0.0, output: 0.0}
+    param_billion: null
+fincite:
+  cmd: ["fincite"]
+  data_dir: "../fincite/data"
+  timeout_sec: 20
+judge:
+  element_weight: 0.5
+  phrasing_weight: 0.5
+  # 只有一个免费来源，表述级只能单裁判；harness 会把 single_judge=true 记进留痕，
+  # 报告里必须按"单裁判、非双裁判中位数"披露，不得当成双裁判结果。
+  phrasing_models:
+    - model: "openai-fast"
+      base_url_env: POLLINATIONS_V1_BASE_URL
+      api_key_env: POLLINATIONS_API_KEY
+      timeout_sec: 90
+  # 裁判调用同样撞「1 次/45 秒/网络」的配额，必须一起排队，否则成片 402 会被
+  # 记成「裁判缺席」，看上去像判分坏了。
+  min_interval_sec: 50
+  max_retries: 2

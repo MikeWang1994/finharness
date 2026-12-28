@@ -6,19 +6,21 @@
 
 ---
 
-## 一、最大的那条：仓库里没有任何真实模型跑分
+## 一、v0.1 已有一次真实跑批（2026-12-28），但缺口必须照实说
 
-没有 API key，所以没有跑过任何真实模型，`scores.jsonl` / `summary.csv` 里没有一行真分数。这不是"还没填"，是"不该有"。
+2026-12-28 用**零成本免费匿名档**（`https://text.pollinations.ai`，无需注册、无需 key）真跑了一次：32 道公开题 × 4 组 = 128 次调用，`runs/free-tier-public-32-20261227/` 已随仓库发布，报告见 `report/v0.1-free-tier.md`。数字是真的，不是占位。
 
-当前仓库能证明的只有三件事：
+但下面五件事没做到，报告第 2.4 节与第 8.4 节已逐条写明：
 
-1. 链路是通的 —— `run --dry-run` 渲染 768 条 prompt、`run` 无 key 时 768 条全 skipped、`score` 照常跑完、`report` 出四张表、`make_charts.py` 优雅降级；
-2. 判分器是准的 —— `selftest-judge` 在 10 条人工构造样例上四维 + decision 一致率 10/10；
-3. 引文校验接通了 —— 手工构造一条含真实引文的记录跑 `score`，`judgement.ref = 1.0`，`fincite` 明细里两条引文均 VERIFIED 并带官方 url。
+| 缺口 | 具体状态 | 解除条件 |
+|---|---|---|
+| 样本量 | 128 次（计划 768 次）。免费档硬限制：**1 次 / 45 秒 / 网络、100 次/天/网络**，第 101 次起被 `http_402` 拦断 | 换正式免费 key（魔搭 / 智谱 GLM-Flash / OpenRouter），或隔天 `--resume` 接力 |
+| 对抗组 | 缺 12 条（全部 `http_402`），组内 n=20 而其他组 n=32 | 配额恢复后 `run --resume` 自动补齐 |
+| 表述级 phrasing | 128 次裁判调用未执行，`scores.jsonl` 里该维为 `null`（**不是 0**），判分器标 `phrasing_absent` | 裁判需换用不受同网络配额的来源 |
+| 单模型 | 只测 1 个模型，无法回答"谁更强"；且模型由免费网关路由决定（实际为 `accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b`），不是我们选的 | 至少再接入 1 个来源不同的模型 |
+| 红线终判 | 21 条红线未做人工终判；其中 V02 已确认是**判分器假阳性**（模型正确说明旧办法废止，因引用了含旧文号的"同时废止"条款原文被 `must_not_include` 字面命中） | 逐条人工复核，并改判分规则区分"引用废止条款"与"以废止文件为依据" |
 
-**没有任何数字可以被称为"某模型的金融能力得分"。** 报告模板 `report/template.md` 里 150 处 `<待填:...>` 全是占位，一张图一张表都没渲染过真实数据。
-
-解除条件：配置一组真实的 `MODEL_*_API_KEY` 环境变量，跑 `run → score → report → make_charts.py`。
+判分器本身仍是准的：`selftest-judge` 10/10；链路仍是通的：`run → score → report → make_charts.py` 全跑通，且这次产出的是真数据（116 条有效记录、四张表、三张 PNG）。
 
 ## 二、出图脚本
 
@@ -94,6 +96,7 @@
 
 - 已发布：`https://github.com/MikeWang1994/finharness`（公开仓库，topics 已设，首版 release `v0.1.0`）。
 - **推送方式不是 `git push`**：这台机器上 `github.com:443` 被重置（`git push` 直接 `Connection was reset`），而 `api.github.com` 可用。所以历史是用 GitHub REST Git Data API 逐 blob/tree/commit 推上去的。后果是**远端各提交的 sha 与本地不同**（内容、作者、提交信息一致，只是对象重算）。下次在有直连网络的机器上更新时，建议重新 `git clone` 一份作为工作副本，不要试图在本地这份上直接 `git push`。
+- **2026-12-28 更正**：`github.com:443` 恢复了。当天 `git ls-remote` 与 `git push` 均成功（`git push` 直接推 `main`，远端补齐 `d1a8c4e..` 之后的提交）。所以日常更新按正常 `git push` 走，上面那条只作为"网络再次被重置时"的兜底方案。
 - 仍未发布：PyPI、Hugging Face、awesome 清单、MCP 目录、Show HN——都需要另外的账号或 token。本机 `pypi.org` 可达但无凭据；`huggingface.co` 连接被重置（curl 000），即便有 token 也需换网络。
 - **walk-around**：v0.1.0 的两个 wheel 已挂到各自 release 资产上，`pip install <asset url>` 可直接装；已用干净 venv 只装两个 wheel 验证：`fincite validate --deep` 0 错误、`finharness selftest-judge` 全一致、`init` + `validate` 载入 40 题。
 

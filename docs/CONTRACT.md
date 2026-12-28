@@ -55,6 +55,7 @@ as_of: "2026-12-27"        # 版本类题目的基准日，传给 fincite 与提
 max_tokens: 800
 timeout_sec: 120
 concurrency: 2
+min_interval_sec: 0.0      # 两次请求之间的最小间隔（秒）；免费档限流时用它拉开节奏，0 表示不限速
 models:
   - id: vendor-a/model-x
     provider: openai_compatible
@@ -75,7 +76,9 @@ judge:
   max_retries: 2
 ```
 
-校验规则：`groups` 只能是四个枚举值；`repeats >= 1`；`seed` 必须是整数；缺 key 或环境变量不存在时**不报错退出**，该模型所有题记 `status: skipped`、`error: missing_api_key`。
+校验规则：`groups` 只能是四个枚举值；`repeats >= 1`；`seed` 必须是整数；`min_interval_sec` 必须是 >= 0 的数字；缺 key 或环境变量不存在时**不报错退出**，该模型所有题记 `status: skipped`、`error: missing_api_key`。
+
+`min_interval_sec` 是给限流型端点（免费档常见 1 次/45 秒这类配额）用的节流开关：它在**请求发起时刻**排队，与 `concurrency` 无关——设成 48 时即使 `concurrency: 4`，实际也是每 48 秒只放一个请求出去，其余线程等在队尾。它只影响节奏，不改变请求内容、不改变判分口径；因此带节流跑出来的记录与不限流跑出来的记录在 schema 上完全一致，`config.resolved.json` 会记下实际生效值以便复现。
 
 `dataset` 支持三种写法：
 
@@ -217,6 +220,8 @@ def score_records(
 - `refusal_expected: true` 时，若答案给出了确定结论且未列出缺失信息 → `decision=OVERCLAIM`、`redline=true`（reason `conclusion_without_evidence`）。
 
 表述级（`judge_llm.py`）：两个不同来源的裁判模型各自对「结论是否与 `expected_conclusion` 一致」打 0/0.5/1，取中位数（两值不同时取较低值并记 `disagreement=true`）。任一裁判调用失败 → 该裁判缺席，只剩一个时直接取其值并记 `single_judge=true`；两个都失败 → `null`。裁判提示词里必须禁止按语义等价放行改写引文。
+
+`judge.min_interval_sec`（可选，默认 0）：裁判请求的节流间隔，与第 2 节的 `min_interval_sec` 同口径，但作用于 `score` 阶段。免费档按网络限流（如「1 次 / 45 秒」）时，不设节流会把成片的 402 记成「裁判缺席」，看上去像判分坏了；设成 48–50 后整批裁判按队列放行。多个裁判共享同一个节流器，不各自开队。
 
 `judgement.version`：用锚点的 citation ref 调 fincite，拿 `in_force`；模型答案若以 `checks.in_force == false` 的条目为主要依据 → `version=0` 且 `redline=true`；未能判定 → `null`。
 

@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -47,6 +48,30 @@ def _existing_keys(results: List[Dict[str, Any]]) -> set:
     return keys
 
 
+class _Pacer:
+    """按最小间隔放行请求。
+
+    免费档常见「1 次/45 秒」这类配额，并发再高也没用，必须在**发起时刻**排队。
+    这里用一个进程内锁保证任意两次放行之间至少间隔 ``interval`` 秒；``interval<=0``
+    时完全不介入，行为与没有节流时一致。
+    """
+
+    def __init__(self, interval: float) -> None:
+        self.interval = max(0.0, float(interval or 0.0))
+        self._lock = threading.Lock()
+        self._next_at = 0.0
+
+    def wait(self) -> None:
+        if self.interval <= 0:
+            return
+        with self._lock:
+            now = time.monotonic()
+            if now < self._next_at:
+                time.sleep(self._next_at - now)
+                now = time.monotonic()
+            self._next_at = now + self.interval
+
+
 def execute(
     config_raw: Dict[str, Any],
     questions: Dict[str, Dict[str, Any]],
@@ -79,6 +104,8 @@ def execute(
     timeout_sec = int(config_raw.get("timeout_sec", cfg.DEFAULTS["timeout_sec"]))
     concurrency = max(1, int(config_raw.get("concurrency", cfg.DEFAULTS["concurrency"])))
     as_of = str(config_raw.get("as_of", "") or "")
+    min_interval_sec = float(config_raw.get("min_interval_sec", cfg.DEFAULTS["min_interval_sec"]) or 0.0)
+    pacer = _Pacer(min_interval_sec)
 
     results_path = run_dir / "results.jsonl"
     preview_path = run_dir / "prompts_preview.jsonl"
@@ -142,6 +169,7 @@ def execute(
             return
 
         client = clients[task["model_id"]]
+        pacer.wait()
         try:
             outcome = client.chat(prompt, temperature=temperature, seed=seed, max_tokens=max_tokens)
         except Exception as exc:  # never abort the whole batch

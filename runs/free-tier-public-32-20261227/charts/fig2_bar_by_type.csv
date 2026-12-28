@@ -1,0 +1,10 @@
+question_type,dim,mean,n
+applicable,element_mean,0.58333425,4
+applicable,ref_mean,0.25,4
+knowledge,element_mean,0.609381,4
+knowledge,ref_mean,0.0625,4
+refusal,element_mean,0.7013996666666666,3
+refusal,refusal_mean,0.9166666666666666,3
+version,element_mean,0.453125,4
+version,ref_mean,0.03125,4
+version,version_mean,0.5,1

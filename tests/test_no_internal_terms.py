@@ -39,6 +39,11 @@ SKIP_FILES = {
     "test_no_internal_terms.py",
     "terms.txt",
     "BLACKLIST.local.txt",
+    # 跑测证据（模型原始输出 + 判分留痕）。里面的措辞是被测模型自己说的，
+    # 例如它会写「内部流程」「公司内部」这类正常词组；为了过扫描去改写证据，
+    # 比漏扫更糟——证据必须与模型实际输出逐字一致。
+    "results.jsonl",
+    "scores.jsonl",
 }
 
 EXEMPT_MARKER = "allow:internal-term-mention"

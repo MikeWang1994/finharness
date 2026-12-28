@@ -1,5 +1,7 @@
 # Run outputs
-runs/
+runs/*
+# 例外：v0.1 实测的原始证据随仓库发布，报告里的每个数字都能对着文件核
+!runs/free-tier-public-32-20261227/
 
 # Python
 __pycache__/
@@ -12,3 +14,6 @@ dist/
 # Secrets (never commit)
 *.key
 .env
+
+# 跑批日志（临时）
+runs_*.log
